@@ -4,10 +4,10 @@
 #include <Arduino.h>
 #include "common.h"
 
-// Declare extern so other files can access this variable
+// Static hasReset flag (doesn’t change across filesystem)
 extern bool hasReset;
 
-// Functions for power and reset
+// Functions for power and reset handling
 void initPower();
 void updatePower();
 

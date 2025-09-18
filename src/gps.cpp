@@ -1,8 +1,9 @@
 #include "gps.h"
 
-// Extern declarations from common.h
+// Extern configuration
 extern ModuleConfig neoway;
 
+// GPS state variables
 static int gpsStep = 0;
 static unsigned long lastCmdTime = 0;
 static int retryCount = 0;
@@ -15,28 +16,26 @@ void initGPS() {
 }
 
 // Read response from module
-String readResponse() {
+String readResponse(unsigned long timeout = 700) {
     String response = "";
     unsigned long startTime = millis();
 
-    while (millis() - startTime < neoway.responseTimeout) {
+    while (millis() - startTime < timeout) {
         if (Serial2.available()) {
             char buffer[256];
-            int len = Serial2.readBytes(buffer, sizeof(buffer) - 1);
+            int len = Serial2.readBytes(buffer, sizeof(buffer)-1);
             buffer[len] = '\0';
             response += String(buffer);
-            startTime = millis(); // reset timeout if data is coming in
+            startTime = millis(); // reset timeout if new data
         }
-        if (response.indexOf("\r\n") != -1) {
-            break;
-        }
+        if (response.indexOf("\r\n") != -1) break;
     }
     return response;
 }
 
-// Send a command and retry up to 3 times if response is invalid
-bool sendCommandWithRetry(String cmd) {
-    for (int i = 0; i < 3; i++) {
+// Send command with optional retries
+bool sendCommandWithRetry(String cmd, int maxRetries = 3) {
+    for (int i = 0; i < maxRetries; i++) {
         while (Serial2.available()) Serial2.read();
         Serial2.println(cmd);
         Serial.println("Sent: " + cmd);
@@ -47,42 +46,35 @@ bool sendCommandWithRetry(String cmd) {
         String resp = readResponse();
         Serial.println("Response: " + resp);
 
-        if (resp.length() > 0 && resp.indexOf("\r\n") != -1) {
-            return true;
-        }
+        if (resp.indexOf("OK") != -1 || cmd != "AT$MYGPSPWR=1") return true;
     }
     return false;
 }
 
-// Update GPS state machine
+// GPS state machine
 void updateGPS() {
     unsigned long now = millis();
 
     switch (gpsStep) {
-        case 0:
+        case 0: // GPSPWR
             if (sendCommandWithRetry("AT$MYGPSPWR=1")) {
                 gpsStep++;
                 lastCmdTime = now;
             }
             break;
-        case 1:
+        case 1: // CSQ
             if (now - lastCmdTime >= neoway.commandGap) {
-                if (sendCommandWithRetry("AT+CSQ")) {
-                    gpsStep++;
-                    lastCmdTime = now;
-                }
+                sendCommandWithRetry("AT+CSQ", 1);
+                gpsStep++;
+                lastCmdTime = now;
             }
             break;
-        case 2:
+        case 2: // MYGPSPOS
             if (now - lastCmdTime >= neoway.commandGap) {
-                if (sendCommandWithRetry("AT$MYGPSPOS=0,0")) {
-                    gpsStep++;
-                    lastCmdTime = now;
-                }
+                sendCommandWithRetry("AT$MYGPSPOS=0,0", 1);
+                gpsStep++;
+                lastCmdTime = now;
             }
-            break;
-        case 3:
-            // GPS commands completed
             break;
     }
 }

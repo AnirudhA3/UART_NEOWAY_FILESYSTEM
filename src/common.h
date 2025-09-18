@@ -14,7 +14,7 @@ struct ModuleConfig {
     unsigned long commandGap;
 };
 
-// Declare the module configuration externally
+// Extern declaration for the global configuration
 extern ModuleConfig neoway;
 
 #endif

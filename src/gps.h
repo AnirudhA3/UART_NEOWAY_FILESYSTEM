@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include "common.h"
 
-// Functions for GPS commands
+// GPS command handling
 void initGPS();
 void updateGPS();
 
